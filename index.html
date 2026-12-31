@@ -31,16 +31,18 @@ button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #0006}
 <body>
 <h1>Mamà Sciarrà</h1>
 <div class="row"><div><span id="pts"></span> punti</div><div style="text-align:right">Serie: <span id="str"></span> giorni</div></div>
-<canvas id="c" width="160" height="140"></canvas>
+<div class="row"><button id="mM">Sono Marco</button><button id="mF">Sono Marta</button></div>
+<div style="position:relative"><canvas id="c" width="160" height="220"></canvas>
+<button id="go" class="lite" hidden style="position:absolute;right:12px;bottom:12px;padding:20px 14px;font-size:20px;border:3px solid #fff6e0">LANCIA ▲</button></div>
 <p id="msg" aria-live="polite"></p>
 <div class="row"><select id="day" aria-label="Giorno" style="font:inherit;background:var(--box);color:var(--ink);border:0;padding:8px"><option value="0">Oggi</option><option value="1">Ieri</option></select></div>
 <div class="row"><button class="pace" id="bp">Giornata in pace</button><button class="lite" id="bf">Abbiamo litigato</button></div>
-<div class="row"><button class="sun" id="br">Facciamo pace</button><button id="bg">Gioca ai piatti</button></div>
+<div class="row"><button class="sun" id="br">Facciamo pace</button><button id="bg">Sfida</button></div>
+<div class="row"><button id="bs">Allenati da solo</button></div>
 <h2>I due telefoni</h2>
 <p id="net">Non collegati.</p>
 <div id="pair"><div class="row"><button class="sun" id="nc">Crea la casa</button></div>
 <div class="row"><input id="code" placeholder="Codice" maxlength="8" autocapitalize="characters" autocorrect="off" style="flex:2"><button id="jc">Entra</button></div></div>
-<div class="row"><button class="lite" id="th" hidden>Tira un piatto all’altro</button></div>
 <h2>I vostri obiettivi</h2>
 <div id="goals"></div>
 <div class="row"><input id="gn" placeholder="Es. pizza fuori" style="flex:2" maxlength="40"><input id="gp" type="number" inputmode="numeric" min="1" placeholder="Punti"></div>
@@ -91,72 +93,104 @@ function beep(f,len=.08){
 
 const cv=$('c'),x=cv.getContext('2d');
 const R=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(a|0,b|0,w,h)};
-let mood='idle',moodEnd=0,game=null;
+let mood='idle',moodEnd=0,G=null;
+const NAMES={m:'Marco',f:'Marta'};
+const me=()=>S.me||'m',them=()=>me()==='m'?'f':'m';
 
-function plate(a,b){R('#fff',a-7,b-2,14,4);R('#fff',a-5,b-4,10,8);R('#6bb8ff',a-3,b-2,6,4)}
-function person(a,b,shirt,hair,up){
-  R(hair,a-9,b-34,18,8);R('#f2b98a',a-7,b-30,14,13);R('#222',a-4,b-25,2,2);R('#222',a+2,b-25,2,2);
-  R(mood==='fight'?'#800':'#a33',a-3,b-20,6,mood==='fight'?3:1);
-  R(shirt,a-8,b-17,16,17);
-  const h=up?-28:-14;R(shirt,a-13,b+h,5,12);R(shirt,a+8,b+h,5,12);
-  R('#334',a-7,b,5,12);R('#334',a+2,b,5,12);
+function plate(a,b,r=11){
+  for(const[c,k]of[['#222',r+1],['#fff',r],['#6bb8ff',r*.6],['#fff',r*.35]]){x.fillStyle=c;x.beginPath();x.ellipse(a,b,k,k*.7,0,0,7);x.fill()}
+}
+function label(t,a,b,c='#fff6e0'){x.font='bold 10px monospace';x.textAlign='center';x.fillStyle='#222';x.fillText(t,a+1,b+1);x.fillStyle=c;x.fillText(t,a,b)}
+function person(a,b,who,up,hurt){
+  const f=who==='f',hair=f?'#c8501e':'#3a2414',shirt=f?'#ff4f93':'#2f6fe0';
+  if(f)R(hair,a-12,b-38,24,28);
+  R('#f2b98a',a-8,b-34,16,16);R(hair,a-9,b-39,18,7);
+  R('#222',a-5,b-28,3,hurt?1:3);R('#222',a+2,b-28,3,hurt?1:3);
+  R('#a33',a-3,b-22,6,hurt?3:1);
+  R(shirt,a-8,b-18,16,f?12:18);
+  if(f){R(shirt,a-11,b-6,22,9);R('#f2b98a',a-6,b+3,4,9);R('#f2b98a',a+2,b+3,4,9)}
+  else{R('#263050',a-8,b,6,12);R('#263050',a+2,b,6,12)}
+  const h=up?-30:-17;R(shirt,a-13,b+h,5,13);R(shirt,a+8,b+h,5,13);
+  label(NAMES[who]+(who===me()?' (tu)':''),a,b+23,who===me()?'#ffcc33':'#fff6e0');
 }
 function heart(a,b){R('#ff5d8f',a,b,3,3);R('#ff5d8f',a+4,b,3,3);R('#ff5d8f',a,b+2,7,3);R('#ff5d8f',a+2,b+5,3,2)}
 function room(){
-  R('#8fd3d0',0,0,160,105);R('#c9854f',0,105,160,35);
-  for(let i=0;i<160;i+=20)R('#b06f3d',i,105,2,35);
-  R('#fff6e0',62,20,36,30);R('#6bb8ff',65,23,30,24);R('#ffcc33',83,27,7,7);R('#fff6e0',79,23,2,24);
+  R('#8fd3d0',0,0,160,110);R('#c9854f',0,110,160,110);
+  for(let i=0;i<160;i+=20)R('#b06f3d',i,110,2,110);
 }
 
 function kitchen(t){
   room();
   const f=(t/300|0)%2;
   if(mood!=='idle'&&t>moodEnd)mood='idle';
-  const hop=mood==='peace'?f*5:0;
-  person(36,116-hop,'#ff5d5d','#4a2b18',mood==='peace'||(mood==='fight'&&f));
-  person(124,116-(mood==='peace'?(1-f)*5:0),'#7a5cff','#d99a2b',mood==='peace'||(mood==='fight'&&!f));
-  if(mood==='peace')for(let i=0;i<3;i++)heart(62+i*16,80-((t/25+i*20)%50));
-  if(mood==='fight'){
-    const u=(t%800)/800,y=85-Math.sin(u*3.14)*45;
-    plate(45+u*70,y);plate(115-u*70,y+12);
-    R('#fff',70,128,5,3);R('#fff',80,132,7,2);R('#fff',92,127,4,4);
-  }
+  person(40,150-(mood==='peace'?f*6:0),'m',mood==='peace',mood==='fight');
+  person(120,150-(mood==='peace'?(1-f)*6:0),'f',mood==='peace',mood==='fight');
+  if(mood==='peace')for(let i=0;i<3;i++)heart(62+i*16,100-((t/25+i*20)%60));
+  if(mood==='fight'){const u=(t%900)/900;plate(55+u*50,120-Math.sin(u*3.14)*55,8)}
 }
 
-function start(peace){
-  game={peace,plates:[],saved:0,lost:0,next:0,side:0,last:0};
-  say(peace?'Uno a sinistra, uno a destra: toccate i piatti. Salvatene 10 insieme, ne potete rompere 2.':'Toccate i piatti al volo. 3 rotti e finisce.');
+function start(mode){
+  G={mode,sc:{m:0,f:0},myTurn:mode!=='peace',inc:null,out:null,wait:null,saved:0,lost:0,next:performance.now()+1200,hurt:0,hit:0};
+  say(mode==='peace'?'Fate pace: parate insieme 8 piatti toccandoli. Al terzo rotto si ricomincia.':'Tocca LANCIA per colpire '+NAMES[them()]+'. Vince chi arriva a 5.');
   cv.scrollIntoView({block:'center'});
 }
+const newInc=id=>({id,t0:performance.now(),x0:40+Math.random()*80,amp:(Math.random()<.5?-1:1)*(20+Math.random()*30)});
+function pos(p,t){const k=(t-p.t0)/2100;return{k,x:p.x0+Math.sin(k*6.28)*p.amp,y:45+k*135}}
+
+function next(text){
+  const w=G.sc.m>=5?'m':G.sc.f>=5?'f':null;
+  if(w){G=null;mood='peace';moodEnd=performance.now()+6000;say((w===me()?'Hai vinto!':'Ha vinto '+NAMES[w]+'!')+' Chi perde prepara il caffè ☕');beep(880,.4);return}
+  say(text);
+}
+function incomingDone(caught){
+  const id=G.inc.id;G.inc=null;
+  if(!caught){G.hurt=performance.now()+600;beep(90,.3)}else beep(700);
+  if(G.mode==='peace'){
+    caught?G.saved++:G.lost++;G.next=performance.now()+600;
+    if(G.saved>=8){G=null;S.days[key(0)]='r';save();render();pushDay(key(0));mood='peace';moodEnd=performance.now()+5000;say('Pace fatta! Avete recuperato metà dei punti.')}
+    else if(G.lost>=3){G=null;say('Troppi cocci. Riprovate con calma.')}
+    return;
+  }
+  if(!caught)G.sc[them()]++;
+  G.myTurn=true;
+  if(G.mode==='duo')send({type:'r',id,hit:!caught,sc:G.sc});
+  next((caught?'Parato!':'Ahi! Punto per '+NAMES[them()]+'.')+' Ora tocca a te: LANCIA.');
+}
+function mineDone(hit){
+  G.out=null;G.wait=null;
+  if(hit){G.hit=performance.now()+600;beep(880,.2)}
+  if(G.mode==='cpu')G.next=performance.now()+1000;
+  next(hit?'Colpito! Punto per te.':NAMES[them()]+' l’ha parato!');
+}
+$('go').onclick=()=>{
+  if(!G||!G.myTurn)return;
+  const now=performance.now(),id=Date.now();
+  G.myTurn=false;G.out={t0:now};beep(400);say('Piatto lanciato verso '+NAMES[them()]+'…');
+  if(G.mode==='duo'){G.wait={id,until:now+12000};send({type:'t',id,sc:G.sc})}
+};
+
 function play(t){
-  room();R('#2b2350',79,56,2,49);
-  const g=game,dt=Math.min(50,g.last?t-g.last:16)/1000;g.last=t;
-  if(!g.duel&&t>g.next){
-    const l=g.side++%2===0;
-    g.plates.push({x:l?150:10,y:70,vx:(l?-1:1)*(45+Math.random()*45),vy:-60-Math.random()*30});
-    g.next=t+Math.max(700,1500-g.saved*50);
+  room();
+  person(80,44,them(),!!G.inc&&t-G.inc.t0<400,t<G.hit);
+  person(40,188,me(),!!G.out&&t-G.out.t0<400,t<G.hurt);
+  label(G.mode==='peace'?'Parati '+G.saved+'/8':'Marco '+G.sc.m+' - '+G.sc.f+' Marta',G.mode==='peace'?125:80,G.mode==='peace'?14:106);
+  if(G.mode!=='peace'&&G.mode!=='duo')label('allenamento',130,12);
+  if(G.out){
+    const k=(t-G.out.t0)/900;
+    if(k<1)plate(50+k*30,170-k*140,11-k*3);
+    else if(G.mode==='cpu')mineDone(Math.random()<.4);
+    else G.out=null;
   }
-  g.plates=g.plates.filter(p=>{
-    p.vy+=75*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
-    if(p.y>126){g.lost++;beep(90,.2);return false}
-    plate(p.x,p.y);return true;
-  });
-  x.fillStyle='#2b2350';x.font='bold 10px monospace';
-  x.fillText('Salvati '+g.saved,5,12);if(!g.duel)x.fillText('Rotti '+g.lost+'/3',110,12);
-  if(g.peace&&g.saved>=10){
-    game=null;S.days[key(0)]='r';save();render();pushDay(key(0));mood='peace';moodEnd=t+5000;
-    say('Pace fatta! Avete recuperato metà dei punti.');beep(880,.3);
-  }else if(g.duel&&g.lost){
-    game=null;say('Crash! Il piatto è caduto. Potete ritirare.');
-  }else if(g.lost>=3){
-    game=null;say(g.peace?'Troppi cocci. Riprovate con calma.':'Partita finita: '+g.saved+' piatti salvati.');
-  }
+  if(!G)return;
+  if(G.wait&&t>G.wait.until){G.wait=null;G.myTurn=true;say(NAMES[them()]+' non risponde: deve avere l’app aperta.')}
+  if(!G.inc&&!G.out&&!G.myTurn&&t>G.next&&(G.mode==='peace'||G.mode==='cpu')){G.inc=newInc(0);say('Arriva il piatto! Toccalo.')}
+  if(G.inc){const p=pos(G.inc,t);if(p.k>=1)incomingDone(false);else plate(p.x,p.y,8+p.k*7)}
+  if(G&&G.inc&&G.mode==='duo')label('TOCCA IL PIATTO!',80,122,'#ffcc33');
 }
 cv.onpointerdown=e=>{
-  if(!game)return;
-  const r=cv.getBoundingClientRect(),a=(e.clientX-r.left)/r.width*160,b=(e.clientY-r.top)/r.height*140;
-  const i=game.plates.findIndex(p=>Math.hypot(p.x-a,p.y-b)<18);
-  if(i>=0){game.plates.splice(i,1);game.saved++;beep(500+game.saved*30);if(game.duel)throwPlate()}
+  if(!G||!G.inc)return;
+  const r=cv.getBoundingClientRect(),a=(e.clientX-r.left)/r.width*160,b=(e.clientY-r.top)/r.height*220,p=pos(G.inc,performance.now());
+  if(Math.hypot(p.x-a,p.y-b)<24)incomingDone(true);
 };
 // --- sincronizzazione ---
 const CONFIG={
@@ -173,13 +207,14 @@ const at=path=>F.ref(db,'houses/'+S.house+'/'+path);
 const fail=()=>say('Sincronizzazione non riuscita: controllate rete e regole.');
 function pushDay(k){if(live)F.runTransaction(at('data/days/'+k),v=>!v||rank[S.days[k]]>rank[v]?S.days[k]:v).catch(fail)}
 function pushGoals(){if(live)F.set(at('data/goals'),S.goals).catch(fail)}
-function throwPlate(){if(live)F.set(at('data/throw'),{by:uid,n:Date.now()}).catch(fail)}
-function duel(){if(!game){game={duel:true,plates:[],saved:0,lost:0,next:0,last:0};cv.scrollIntoView({block:'center'})}}
-function incoming(){
-  duel();
-  const l=Math.random()<.5;
-  game.plates.push({x:l?150:10,y:70,vx:(l?-1:1)*(45+Math.random()*40),vy:-70});
-  say('Piatto in arrivo! Toccatelo per rimandarlo.');beep(300,.1);
+function send(o){if(live)F.set(at('data/throw'),{...o,by:uid,who:me()}).catch(fail)}
+function onEvent(v){
+  if(v.who===me()){say('Avete scelto tutti e due '+NAMES[me()]+': uno cambi personaggio.');return}
+  if(v.type==='t'){
+    if(G&&G.mode==='peace')return;
+    if(!G||G.mode!=='duo')start('duo');
+    G.sc=v.sc||G.sc;G.myTurn=false;G.wait=null;G.inc=newInc(v.id);say(NAMES[them()]+' ha lanciato! Tocca il piatto.');beep(300,.15);
+  }else if(G&&G.wait&&G.wait.id===v.id){G.sc=v.sc;mineDone(v.hit)}
 }
 async function boot(){
   if(F)return;
@@ -215,9 +250,9 @@ async function connect(code,create){
     F.onValue(at('data/days'),n=>{S.days=mergeDays(S.days,n.val()||{});save();render()},fail);
     F.onValue(at('data/goals'),n=>{S.goals=Object.values(n.val()||{});save();render()},fail);
     let ready=false;
-    F.onValue(at('data/throw'),n=>{const v=n.val();if(ready&&v&&v.by!==uid)incoming();ready=true},fail);
+    F.onValue(at('data/throw'),n=>{const v=n.val();if(ready&&v&&v.by!==uid)onEvent(v);ready=true},fail);
     $('net').textContent='Casa collegata. Codice: '+code;
-    $('pair').hidden=true;$('th').hidden=false;
+    $('pair').hidden=true;
   }catch(e){
     $('net').textContent=/Codice|due/.test(e.message)?e.message:'Collegamento non riuscito. Controllate rete, regole e accesso anonimo.';
     console.error(e);
@@ -232,13 +267,12 @@ $('jc').onclick=()=>{
   const c=$('code').value.trim().toUpperCase();
   /^[A-Z0-9]{8}$/.test(c)?connect(c,false):say('Il codice ha 8 caratteri.');
 };
-$('th').onclick=()=>{duel();throwPlate();say('Piatto lanciato!')};
 if(S.house)connect(S.house,false);
 window.addEventListener('online',()=>{if(S.house)connect(S.house,false)});
 
-const loop=t=>{game?play(t):kitchen(t);requestAnimationFrame(loop)};
+const loop=t=>{if(G)play(t);else kitchen(t);$('go').hidden=!(G&&G.myTurn&&G.mode!=='peace');requestAnimationFrame(loop)};
 
-function show(m){mood=m;moodEnd=performance.now()+5000;game=null}
+function show(m){mood=m;moodEnd=performance.now()+5000;G=null}
 $('bp').onclick=()=>{
   const k=key(+$('day').value);
   if(S.days[k]){say(S.days[k]==='p'?'Giorno già segnato. Bravi!':'Quel giorno c’è stato un litigio.');return}
@@ -250,14 +284,22 @@ $('bf').onclick=()=>{
   if(!confirm('Segnare un litigio? Nessun colpevole: perde la squadra.'))return;
   S.days[k]='f';save();render();pushDay(k);show('fight');beep(120,.4);say('Crash! Potete ancora fare pace in giornata.');
 };
-$('br').onclick=()=>{S.days[key(0)]==='f'?start(true):say('Oggi non c’è nessun litigio da riparare.')};
-$('bg').onclick=()=>start(false);
+$('br').onclick=()=>{S.days[key(0)]==='f'?start('peace'):say('Oggi non c’è nessun litigio da riparare.')};
+$('bg').onclick=()=>{if(live)start('duo');else{start('cpu');say('Telefoni non collegati: giochi contro il computer. Tocca LANCIA.')}};
+$('bs').onclick=()=>start('cpu');
+function pick(w){
+  S.me=w;save();G=null;
+  $('mM').className=w==='m'?'sun':'';$('mF').className=w==='f'?'sun':'';
+  $('bg').textContent='Sfida '+NAMES[them()];
+}
+$('mM').onclick=()=>pick('m');$('mF').onclick=()=>pick('f');
+pick(me());
 $('ga').onclick=()=>{
   const n=$('gn').value.trim(),p=Math.round(+$('gp').value);
   if(!n||!(p>0)){say('Scrivete il nome dell’obiettivo e i punti.');return}
   S.goals.push({n,p});$('gn').value=$('gp').value='';save();render();pushGoals();
 };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(game)game.last=0;render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 render();requestAnimationFrame(loop);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
